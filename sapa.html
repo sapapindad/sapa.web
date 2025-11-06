@@ -7,9 +7,6 @@
     <link rel="icon" href="https://pindad.com/assets/img/theme-1/logo.png" type="image/png">
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;600;700&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
-    <!-- Tambahkan Firebase SDK -->
-    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-app-compat.js"></script>
-    <script src="https://www.gstatic.com/firebasejs/9.22.0/firebase-database-compat.js"></script>
     <style>
         /* CSS tetap sama seperti sebelumnya */
         body {
@@ -144,19 +141,6 @@
             color: #e74c3c;
             font-weight: 500;
         }
-        .share-link {
-            margin-top: 20px;
-            font-size: 14px;
-            color: #34495e;
-        }
-        .share-link a {
-            color: #3498db;
-            text-decoration: none;
-            font-weight: 600;
-        }
-        .share-link a:hover {
-            text-decoration: underline;
-        }
     </style>
 </head>
 <body>
@@ -194,29 +178,10 @@
             <p id="admin-message" class="error"></p>
             <ul id="suggestions-list"></ul>
         </div>
-        
-        <!-- Link untuk share web -->
-        <div class="share-link">
-            <p>Bagikan web ini: <a href="https://example.com/sapa.html" target="_blank">https://example.com/sapa.html</a></p>
-        </div>
     </div>
 
     <script>
-        // Inisialisasi Firebase
-        const firebaseConfig = {
-            // GANTI DENGAN CONFIG FIREBASE ANDA (dari langkah 1)
-            apiKey: "YOUR_API_KEY",
-            authDomain: "YOUR_PROJECT_ID.firebaseapp.com",
-            databaseURL: "https://YOUR_PROJECT_ID-default-rtdb.firebaseio.com",
-            projectId: "pindad-sapa",
-            storageBucket: "pindad-sapa.appspot.com",
-            messagingSenderId: "YOUR_MESSAGING_SENDER_ID",
-            appId: "YOUR_APP_ID"
-        };
-        firebase.initializeApp(firebaseConfig);
-        const database = firebase.database();
-
-        // Fungsi untuk menyimpan saran ke Firebase
+        // Fungsi untuk menyimpan saran di local storage (tanpa Firebase)
         document.getElementById('suggestion-form').addEventListener('submit', function(e) {
             e.preventDefault();
             const name = document.getElementById('name').value;
@@ -225,9 +190,12 @@
             
             const newSuggestion = { name, department, suggestion, date: new Date().toLocaleString() };
             
-            // Simpan ke Firebase
-            const suggestionsRef = database.ref('suggestions');
-            suggestionsRef.push(newSuggestion);
+            // Ambil saran yang ada dari local storage
+            let suggestions = JSON.parse(localStorage.getItem('sapa-suggestions')) || [];
+            suggestions.push(newSuggestion);
+            
+            // Simpan kembali
+            localStorage.setItem('sapa-suggestions', JSON.stringify(suggestions));
             
             // Reset form dan tampilkan pesan
             document.getElementById('suggestion-form').reset();
@@ -235,53 +203,51 @@
             setTimeout(() => document.getElementById('message').textContent = '', 3000);
         });
         
-            // Fungsi login admin
-    function loginAdmin() {
-        const password = document.getElementById('admin-password').value;
-        if (password === 'pindad123') {
-            try {
+        // Fungsi untuk menampilkan bagian admin
+        function showAdmin() {
+            document.getElementById('admin-section').style.display = 'block';
+        }
+        
+        // Fungsi login admin (diperbaiki agar bisa diklik)
+        function loginAdmin() {
+            const password = document.getElementById('admin-password').value;
+            if (password === 'pindad123') {
                 document.getElementById('admin-message').textContent = '';
                 loadSuggestions();
-            } catch (error) {
-                console.error('Error loading suggestions:', error);
-                document.getElementById('admin-message').textContent = 'Error: ' + error.message;
+            } else {
+                document.getElementById('admin-message').textContent = 'Password salah!';
             }
-        } else {
-            document.getElementById('admin-message').textContent = 'Password salah!';
         }
-    }
         
-        // Fungsi untuk memuat dan menampilkan saran dari Firebase
+        // Fungsi untuk memuat dan menampilkan saran dari local storage
         function loadSuggestions() {
-            const suggestionsRef = database.ref('suggestions');
-            suggestionsRef.on('value', (snapshot) => {
-                const suggestions = snapshot.val();
-                const list = document.getElementById('suggestions-list');
-                list.innerHTML = '';
-                
-                if (!suggestions) {
-                    list.innerHTML = '<li>Tidak ada saran yang dikirim.</li>';
-                    return;
-                }
-                
-                Object.keys(suggestions).forEach((key, index) => {
-                    const item = suggestions[key];
-                    const li = document.createElement('li');
-                    li.innerHTML = `
-                        <strong>${item.name} (${item.department})</strong><br>
-                        ${item.suggestion}<br>
-                        <small>Dikirim pada: ${item.date}</small>
-                        <button class="delete-btn" onclick="deleteSuggestion('${key}')">Hapus</button>
-                    `;
-                    list.appendChild(li);
-                });
+            const suggestions = JSON.parse(localStorage.getItem('sapa-suggestions')) || [];
+            const list = document.getElementById('suggestions-list');
+            list.innerHTML = '';
+            
+            if (suggestions.length === 0) {
+                list.innerHTML = '<li>Tidak ada saran yang dikirim.</li>';
+                return;
+            }
+            
+            suggestions.forEach((item, index) => {
+                const li = document.createElement('li');
+                li.innerHTML = `
+                    <strong>${item.name} (${item.department})</strong><br>
+                    ${item.suggestion}<br>
+                    <small>Dikirim pada: ${item.date}</small>
+                    <button class="delete-btn" onclick="deleteSuggestion(${index})">Hapus</button>
+                `;
+                list.appendChild(li);
             });
         }
         
-        // Fungsi untuk menghapus saran dari Firebase
-        function deleteSuggestion(key) {
-            const suggestionsRef = database.ref('suggestions/' + key);
-            suggestionsRef.remove();
+        // Fungsi untuk menghapus saran
+        function deleteSuggestion(index) {
+            let suggestions = JSON.parse(localStorage.getItem('sapa-suggestions')) || [];
+            suggestions.splice(index, 1);
+            localStorage.setItem('sapa-suggestions', JSON.stringify(suggestions));
+            loadSuggestions();
         }
     </script>
 </body>
